@@ -60,6 +60,39 @@ public class PgCatalogTest {
   }
 
   @Test
+  public void testSelectCurrentDatabase() {
+    Statement statement = Statement.of("select current_database(), pg_type.* from pg_type");
+    SessionState sessionState = mock(SessionState.class);
+    PgCatalog catalog = new PgCatalog(sessionState, WellKnownClient.UNSPECIFIED, () -> "my-db");
+
+    assertEquals(
+        Statement.of("with pg_type\n" + "select 'my-db', pg_type.* from pg_type"),
+        catalog.addCommonTableExpressions(statement, ImmutableList.of("pg_type")));
+
+    Statement upperCaseStatement =
+        Statement.of("select CURRENT_DATABASE(), pg_type.* from pg_type");
+    assertEquals(
+        Statement.of("with pg_type\n" + "select 'my-db', pg_type.* from pg_type"),
+        catalog.addCommonTableExpressions(upperCaseStatement, ImmutableList.of("pg_type")));
+
+    Statement withSpaces = Statement.of("select current_database (  ), pg_type.* from pg_type");
+    assertEquals(
+        Statement.of("with pg_type\n" + "select 'my-db', pg_type.* from pg_type"),
+        catalog.addCommonTableExpressions(withSpaces, ImmutableList.of("pg_type")));
+  }
+
+  @Test
+  public void testSelectCurrentDatabaseDefaultsToEmpty() {
+    Statement statement = Statement.of("select current_database(), pg_type.* from pg_type");
+    SessionState sessionState = mock(SessionState.class);
+    PgCatalog catalog = new PgCatalog(sessionState, WellKnownClient.UNSPECIFIED);
+
+    assertEquals(
+        Statement.of("with pg_type\n" + "select '', pg_type.* from pg_type"),
+        catalog.addCommonTableExpressions(statement, ImmutableList.of("pg_type")));
+  }
+
+  @Test
   public void testReplaceKnownUnsupportedFunctions() {
     SessionState sessionState = mock(SessionState.class);
     PgCatalog catalog =

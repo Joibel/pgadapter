@@ -897,7 +897,11 @@ public class BackendConnection {
     this.sessionState = new SessionState(optionsMetadata);
     this.pgCatalog =
         Suppliers.memoize(
-            () -> new PgCatalog(BackendConnection.this.sessionState, wellKnownClient.get()));
+            () ->
+                new PgCatalog(
+                    BackendConnection.this.sessionState,
+                    wellKnownClient.get(),
+                    BackendConnection.this::getCurrentDatabase));
     this.spannerConnection = spannerConnection;
     this.spannerConnection.addTransactionRetryListener(
         new TransactionRetryListener() {
