@@ -1413,6 +1413,30 @@ public class JdbcMockServerTest extends AbstractMockServerTest {
   }
 
   @Test
+  public void testSelectCurrentDatabaseWithAlias() throws SQLException {
+    // SELECT CURRENT_DATABASE() [AS <alias>] is short-circuited locally for any trailing alias.
+    for (String[] pair :
+        new String[][] {
+          {"SELECT CURRENT_DATABASE() AS db", "db"},
+          {"select current_database() as my_db", "my_db"},
+          {"SELECT CURRENT_DATABASE() AS \"MyDb\"", "MyDb"},
+        }) {
+      String sql = pair[0];
+      String expectedColumn = pair[1];
+      try (Connection connection = DriverManager.getConnection(createUrl())) {
+        try (ResultSet resultSet = connection.createStatement().executeQuery(sql)) {
+          assertTrue(resultSet.next());
+          assertEquals("d", resultSet.getString(expectedColumn));
+          assertFalse(resultSet.next());
+        }
+      }
+    }
+
+    // The statement is handled locally and not sent to Cloud Spanner.
+    assertEquals(0, mockSpanner.countRequestsOfType(ExecuteSqlRequest.class));
+  }
+
+  @Test
   public void testSelectCurrentCatalog() throws SQLException {
     for (String sql :
         new String[] {

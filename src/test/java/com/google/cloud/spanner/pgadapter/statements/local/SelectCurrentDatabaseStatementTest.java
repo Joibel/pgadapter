@@ -47,4 +47,39 @@ public class SelectCurrentDatabaseStatementTest {
       }
     }
   }
+
+  @Test
+  public void testExecuteSelectCurrentDatabaseWithAlias() {
+    for (String alias : new String[] {"db", "my_db", "database"}) {
+      BackendConnection backendConnection = mock(BackendConnection.class);
+      when(backendConnection.getCurrentDatabase()).thenReturn("d");
+
+      try (ResultSet resultSet =
+          SelectCurrentDatabaseStatement.INSTANCE
+              .execute(backendConnection, Statement.of("SELECT CURRENT_DATABASE() AS " + alias))
+              .getResultSet()) {
+        assertTrue(resultSet.next());
+        assertEquals(1, resultSet.getColumnCount());
+        // PostgreSQL folds unquoted identifiers to lower case.
+        assertEquals("d", resultSet.getString(alias.toLowerCase()));
+        assertFalse(resultSet.next());
+      }
+    }
+  }
+
+  @Test
+  public void testExecuteSelectCurrentDatabaseWithQuotedAlias() {
+    BackendConnection backendConnection = mock(BackendConnection.class);
+    when(backendConnection.getCurrentDatabase()).thenReturn("d");
+
+    try (ResultSet resultSet =
+        SelectCurrentDatabaseStatement.INSTANCE
+            .execute(backendConnection, Statement.of("SELECT CURRENT_DATABASE() AS \"MyDb\""))
+            .getResultSet()) {
+      assertTrue(resultSet.next());
+      assertEquals(1, resultSet.getColumnCount());
+      assertEquals("d", resultSet.getString("MyDb"));
+      assertFalse(resultSet.next());
+    }
+  }
 }

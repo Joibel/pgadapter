@@ -62,6 +62,7 @@ import com.google.cloud.spanner.pgadapter.session.SessionState;
 import com.google.cloud.spanner.pgadapter.statements.SessionStatementParser.SessionStatement;
 import com.google.cloud.spanner.pgadapter.statements.SimpleParser.TableOrIndexName;
 import com.google.cloud.spanner.pgadapter.statements.local.LocalStatement;
+import com.google.cloud.spanner.pgadapter.statements.local.SelectCurrentDatabaseStatement;
 import com.google.cloud.spanner.pgadapter.utils.ClientAutoDetector.WellKnownClient;
 import com.google.cloud.spanner.pgadapter.utils.CopyDataReceiver;
 import com.google.cloud.spanner.pgadapter.utils.Logging;
@@ -338,6 +339,11 @@ public class BackendConnection {
           LocalStatement localStatement =
               Objects.requireNonNull(localStatements.get().get(statement.getSql()));
           result.set(localStatement.execute(BackendConnection.this, statement));
+        } else if (localStatements.get().get("SELECT CURRENT_DATABASE()")
+                == SelectCurrentDatabaseStatement.INSTANCE
+            && SelectCurrentDatabaseStatementParser.parseAlias(statement.getSql()) != null) {
+          result.set(
+              SelectCurrentDatabaseStatement.INSTANCE.execute(BackendConnection.this, statement));
         } else if (sessionStatement != null) {
           result.set(sessionStatement.execute(sessionState, spannerConnection));
         } else if (connectionState == ConnectionState.ABORTED
@@ -897,11 +903,7 @@ public class BackendConnection {
     this.sessionState = new SessionState(optionsMetadata);
     this.pgCatalog =
         Suppliers.memoize(
-            () ->
-                new PgCatalog(
-                    BackendConnection.this.sessionState,
-                    wellKnownClient.get(),
-                    BackendConnection.this::getCurrentDatabase));
+            () -> new PgCatalog(BackendConnection.this.sessionState, wellKnownClient.get()));
     this.spannerConnection = spannerConnection;
     this.spannerConnection.addTransactionRetryListener(
         new TransactionRetryListener() {

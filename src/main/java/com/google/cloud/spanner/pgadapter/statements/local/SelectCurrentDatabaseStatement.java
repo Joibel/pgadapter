@@ -24,10 +24,13 @@ import com.google.cloud.spanner.connection.StatementResult;
 import com.google.cloud.spanner.pgadapter.statements.BackendConnection;
 import com.google.cloud.spanner.pgadapter.statements.BackendConnection.QueryResult;
 import com.google.cloud.spanner.pgadapter.statements.ClientSideResultSet;
+import com.google.cloud.spanner.pgadapter.statements.SelectCurrentDatabaseStatementParser;
 import com.google.common.collect.ImmutableList;
 
 @InternalApi
 public class SelectCurrentDatabaseStatement implements LocalStatement {
+  public static final String DEFAULT_ALIAS = "current_database";
+
   public static final SelectCurrentDatabaseStatement INSTANCE =
       new SelectCurrentDatabaseStatement();
 
@@ -53,14 +56,15 @@ public class SelectCurrentDatabaseStatement implements LocalStatement {
 
   @Override
   public StatementResult execute(BackendConnection backendConnection, Statement statement) {
+    String alias = SelectCurrentDatabaseStatementParser.parseAlias(statement.getSql());
+    if (alias == null) {
+      alias = DEFAULT_ALIAS;
+    }
     ResultSet resultSet =
         ClientSideResultSet.forRows(
-            Type.struct(StructField.of("current_database", Type.string())),
+            Type.struct(StructField.of(alias, Type.string())),
             ImmutableList.of(
-                Struct.newBuilder()
-                    .set("current_database")
-                    .to(backendConnection.getCurrentDatabase())
-                    .build()));
+                Struct.newBuilder().set(alias).to(backendConnection.getCurrentDatabase()).build()));
     return new QueryResult(resultSet);
   }
 }

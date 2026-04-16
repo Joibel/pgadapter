@@ -34,7 +34,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
-import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 
@@ -181,15 +180,7 @@ public class PgCatalog {
   private final SessionState sessionState;
 
   public PgCatalog(@Nonnull SessionState sessionState, @Nonnull WellKnownClient wellKnownClient) {
-    this(sessionState, wellKnownClient, () -> "");
-  }
-
-  public PgCatalog(
-      @Nonnull SessionState sessionState,
-      @Nonnull WellKnownClient wellKnownClient,
-      @Nonnull Supplier<String> currentDatabase) {
     this.sessionState = Preconditions.checkNotNull(sessionState);
-    Preconditions.checkNotNull(currentDatabase);
     this.checkPrefixes = wellKnownClient.getPgCatalogCheckPrefixes();
     ImmutableMap.Builder<TableOrIndexName, TableOrIndexName> builder =
         ImmutableMap.<TableOrIndexName, TableOrIndexName>builder()
@@ -226,10 +217,6 @@ public class PgCatalog {
                 RegexQueryPartReplacer.replace(
                     Pattern.compile("current_setting\\s*\\(\\s*'server_version_num'\\s*\\)"),
                     () -> "'" + sessionState.getServerVersionNum() + "'"))
-            .add(
-                RegexQueryPartReplacer.replace(
-                    Pattern.compile("(?i)current_database\\s*\\(\\s*\\)"),
-                    () -> "'" + currentDatabase.get() + "'"))
             .addAll(wellKnownClient.getQueryPartReplacements())
             .build();
   }
